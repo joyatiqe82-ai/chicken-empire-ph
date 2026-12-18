@@ -16,6 +16,40 @@ console.log('PAYMENT MODULE MOUNTED');
 app.use(express.static(path.join(__dirname, "public")));
 
 function readDB() {
+  fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+
+  if (!fs.existsSync(dbFile)) {
+    const initialDB = {
+      users: [],
+      tasks: [
+        {
+          id: "daily_checkin",
+          title: "Daily Check-in",
+          description: "Visit Chicken Empire PH daily.",
+          reward: 10,
+          category: "Daily"
+        },
+        {
+          id: "read_rules",
+          title: "Read Community Rules",
+          description: "Read our community guidelines.",
+          reward: 5,
+          category: "Mission"
+        },
+        {
+          id: "explore_app",
+          title: "Explore the App",
+          description: "Explore Chicken Empire PH.",
+          reward: 5,
+          category: "Mission"
+        }
+      ],
+      transactions: []
+    };
+
+    fs.writeFileSync(dbFile, JSON.stringify(initialDB, null, 2));
+  }
+
   return JSON.parse(fs.readFileSync(dbFile, "utf8"));
 }
 
