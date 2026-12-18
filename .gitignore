@@ -1,0 +1,29 @@
+node_modules/
+.env
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+
+# Private payment data and uploads
+data/*
+!data/.gitkeep
+
+# Local backups and temporary files
+*.backup
+*.bak
+*.tmp
+
+# Environment files
+.env*
+!.env.example
+
+# Logs and server output
+*.log
+
+# Server backups
+server.js.*
+payment-module.js.backup*
+
+# Private payment QR and setup scripts
+public/gcash-qr.jpg
+fix-payment-setup.js

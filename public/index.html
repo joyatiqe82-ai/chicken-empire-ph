@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chicken Empire PH</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100d1b;color:white;font-family:Arial,sans-serif;padding:20px}
+.container{max-width:480px;margin:auto}
+.header{background:linear-gradient(135deg,#482378,#171126);padding:25px;border:1px solid #7650a5;border-radius:20px}
+.tag{color:#e6bd67;font-size:12px;letter-spacing:2px}
+h1{font-size:25px;margin:10px 0}
+.small{color:#aaa;font-size:12px}
+.balance{background:#21192f;border:1px solid #674b89;border-radius:18px;padding:20px;margin-top:20px}
+.amount{font-size:35px;color:#f6cf70;font-weight:bold;margin:10px 0}
+.section-title{margin:28px 0 14px}
+.task,.history{background:#21192f;border:1px solid #403054;border-radius:14px;padding:17px;margin-bottom:12px}
+.task h3{margin:0 0 8px;font-size:17px}
+.task p{color:#bbb;font-size:13px;line-height:1.5}
+.reward{color:#f6cf70;font-weight:bold;margin-bottom:14px}
+button{background:#7650a5;color:white;border:0;border-radius:9px;padding:12px 18px;font-weight:bold}
+button:disabled{opacity:.55}
+.status{margin-top:12px;font-size:13px;color:#f6cf70}
+.footer{text-align:center;color:#888;font-size:11px;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+ <div class="tag">WELCOME TO</div>
+ <h1>🐔 CHICKEN EMPIRE PH</h1>
+ <div class="small">Tasks • Rewards • Community</div>
+</div>
+
+<div class="balance">
+ <div class="small">MY VIRTUAL PHP BALANCE</div>
+ <div class="amount" id="balance">₱0.00</div>
+ <div class="small">Demo balance — not real cash</div>
+</div>
+
+<h2 class="section-title">🎯 Available Missions</h2>
+<div id="tasks">Loading missions...</div>
+
+<h2 class="section-title">📜 Transaction History</h2>
+<div id="history">
+ <div class="small">No transactions yet.</div>
+</div>
+
+<div id="message" class="status"></div>
+
+<div class="footer">
+ CHICKEN EMPIRE PH • DEVELOPMENT VERSION
+</div>
+</div>
+
+
+<h2 class="section-title">💳 GCash Deposit</h2>
+<div class="balance" style="text-align:center">
+  <p class="small">SCAN TO PAY VIA GCASH</p>
+  <img src="/gcash-qr.jpg" alt="GCash QR Code"
+       style="width:100%;max-width:280px;border-radius:12px;background:white;padding:8px">
+  <p class="small">Minimum deposit: ₱100</p>
+  <p class="small">TEST / MANUAL REVIEW ONLY — NO WALLET CREDIT</p>
+</div>
+<form id="depositForm" class="balance">
+  <label>Amount (₱)</label>
+  <input name="amount" type="number" min="100" max="50000" required>
+  <label>Sender name</label>
+  <input name="senderName" required>
+  <label>Sender mobile number</label>
+  <input name="senderMobile" required>
+  <label>GCash reference number</label>
+  <input name="reference" required>
+  <label>Transaction date and time</label>
+  <input name="transactionAt" type="datetime-local" required>
+  <label>Upload payment receipt</label>
+  <input name="receipt" type="file" accept="image/*,.pdf" required>
+  <button type="submit" id="depositButton">Submit for Review</button>
+  <p id="depositMessage" class="status"></p>
+</form>
+
+<script>
+const money = n => "₱" + Number(n).toFixed(2);
+
+async function loadDashboard(){
+ try{
+  const [taskResponse,dashResponse] = await Promise.all([
+   fetch("/api/tasks"),
+   fetch("/api/dashboard")
+  ]);
+
+  if(!taskResponse.ok || !dashResponse.ok)
+   throw new Error("Unable to load data");
+
+  const taskData = await taskResponse.json();
+  const dash = await dashResponse.json();
+
+  document.getElementById("balance").textContent=money(dash.balance);
+
+  const history=document.getElementById("history");
+  history.replaceChildren();
+
+  if(!dash.transactions.length){
+   history.textContent="No transactions yet.";
+   history.className="small";
+  }else{
+   history.className="";
+   dash.transactions.forEach(t=>{
+    const item=document.createElement("div");
+    item.className="history";
+    item.textContent=t.description+" — +"+money(t.amount_centavos/100);
+    history.appendChild(item);
+   });
+  }
+
+  const tasks=document.getElementById("tasks");
+  tasks.replaceChildren();
+
+  taskData.tasks.forEach(task=>{
+   const card=document.createElement("div");
+   card.className="task";
+
+   const title=document.createElement("h3");
+   title.textContent=task.title;
+
+   const description=document.createElement("p");
+   description.textContent=task.description;
+
+   const reward=document.createElement("div");
+   reward.className="reward";
+   reward.textContent="Reward: "+money(task.reward);
+
+   const button=document.createElement("button");
+   button.textContent="Claim Reward";
+   button.onclick=()=>claimReward(task.id,button);
+
+   card.append(title,description,reward,button);
+   tasks.appendChild(card);
+  });
+
+ }catch(error){
+  document.getElementById("tasks").textContent=
+   "Unable to load. Please refresh the page.";
+  console.error(error);
+ }
+}
+
+async function claimReward(taskId,button){
+ button.disabled=true;
+ button.textContent="Processing...";
+
+ try{
+  const response=await fetch("/api/claim",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({taskId})
+  });
+
+  const data=await response.json();
+
+  if(!response.ok) throw new Error(data.message);
+
+  document.getElementById("message").textContent=
+   "🎉 "+data.message+" You earned "+money(data.reward);
+
+  await loadDashboard();
+
+ }catch(error){
+  document.getElementById("message").textContent=
+   "⚠️ "+error.message;
+  button.disabled=false;
+  button.textContent="Claim Reward";
+ }
+}
+
+loadDashboard();
+
+document.getElementById("depositForm").addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const form = e.target;
+  const button = document.getElementById("depositButton");
+  const message = document.getElementById("depositMessage");
+
+  button.disabled = true;
+  button.textContent = "Submitting...";
+  message.textContent = "";
+
+  try {
+    const formData = new FormData(form);
+    formData.append("userId", "local-demo");
+    formData.append("method", "gcash");
+
+    const response = await fetch("/api/payments/requests", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || data.message || "Submission failed.");
+
+    message.textContent = "✅ " + (data.message || "Request submitted for manual review.");
+    form.reset();
+  } catch (error) {
+    message.textContent = "⚠️ " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Submit for Review";
+  }
+});
+
+</script>
+</body>
+</html>

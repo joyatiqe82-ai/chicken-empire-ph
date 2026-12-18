@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chicken Empire PH - Admin</title>
+<style>
+body{background:#111;color:white;font-family:Arial;padding:18px}
+.card{background:#222;padding:16px;border-radius:12px;margin:12px 0}
+input,button{padding:12px;border:0;border-radius:8px;margin:5px 0}
+input{width:95%;background:#333;color:white}
+button{background:#7650a5;color:white;font-weight:bold}
+.approve{background:#16834a}.reject{background:#b83232}
+img{width:100%;max-width:280px;border-radius:8px}
+.small{color:#bbb;font-size:13px}
+</style>
+</head>
+<body>
+<h2>🐔 Chicken Empire PH</h2>
+<h3>Admin Deposit Dashboard</h3>
+
+<div class="card">
+  <label>Admin Key</label>
+  <input id="key" type="password" placeholder="Enter admin key">
+  <button onclick="loadRequests()">Login / Refresh</button>
+  <p id="message" class="small"></p>
+</div>
+
+<div id="requests"></div>
+
+<script>
+let adminKey = "";
+
+async function api(url, options={}) {
+  options.headers = {
+    ...(options.headers || {}),
+    "x-admin-key": adminKey
+  };
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+async function loadRequests() {
+  adminKey = document.getElementById("key").value.trim();
+  const message = document.getElementById("message");
+  const list = document.getElementById("requests");
+  message.textContent = "Loading...";
+  list.replaceChildren();
+
+  try {
+    const requests = await api("/api/payments/admin/requests");
+    message.textContent = "Loaded " + requests.length + " request(s).";
+
+    if (!requests.length) {
+      list.textContent = "No deposit requests yet.";
+      return;
+    }
+
+    requests.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const details = document.createElement("div");
+      details.textContent =
+        "Status: " + item.status +
+        "\nAmount: ₱" + item.amount +
+        "\nMethod: " + item.method +
+        "\nSender: " + item.senderName +
+        "\nMobile: " + item.senderMobile +
+        "\nReference: " + item.reference +
+        "\nDate: " + item.transactionAt;
+      details.style.whiteSpace = "pre-line";
+      card.appendChild(details);
+
+      const receiptButton = document.createElement("button");
+      receiptButton.textContent = "View Receipt";
+      receiptButton.onclick = async () => {
+        try {
+          const response = await fetch(
+            "/api/payments/admin/receipts/" + encodeURIComponent(item.receipt),
+            {headers: {"x-admin-key": adminKey}}
+          );
+          if (!response.ok) throw new Error("Receipt unavailable");
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          window.open(url, "_blank");
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      card.appendChild(receiptButton);
+
+      if (item.status === "pending") {
+        ["approved", "rejected"].forEach(status => {
+          const button = document.createElement("button");
+          button.textContent = status === "approved" ? "Approve" : "Reject";
+          button.className = status === "approved" ? "approve" : "reject";
+          button.onclick = async () => {
+            if (!confirm("Set request to " + status + "?")) return;
+            try {
+              const result = await api(
+                "/api/payments/admin/requests/" + encodeURIComponent(item.id) + "/review",
+                {
+                  method: "POST",
+                  headers: {"Content-Type": "application/json"},
+                  body: JSON.stringify({status})
+                }
+              );
+              alert(result.message);
+              loadRequests();
+            } catch (e) {
+              alert(e.message);
+            }
+          };
+          card.appendChild(button);
+        });
+      }
+
+      list.appendChild(card);
+    });
+  } catch (e) {
+    message.textContent = "⚠️ " + e.message;
+  }
+}
+</script>
+</body>
+</html>
